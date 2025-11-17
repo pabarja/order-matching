@@ -1,0 +1,15 @@
+version: '3.9'
+
+services:
+  app:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: false
+    build:
+      args:
+        - BUILD_ENV=prod
+
+  web:
+    ports:
+      - "80:80"
+      - "443:443"

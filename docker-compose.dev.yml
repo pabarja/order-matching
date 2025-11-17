@@ -1,0 +1,14 @@
+version: '3.9'
+
+services:
+  app:
+    environment:
+      APP_ENV: development
+      APP_DEBUG: "true"
+    build:
+      args:
+        - INSTALL_XDEBUG=true
+
+  web:
+    ports:
+      - "8080:80"
