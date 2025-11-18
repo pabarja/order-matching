@@ -1,28 +1,40 @@
-FROM php:8.4-fpm-alpine
+# Composer stage
+FROM composer:latest AS composer
+WORKDIR /app
 
-# Set working directory
-WORKDIR /var/www
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --prefer-dist --no-interaction --no-scripts --no-progress
+
+# Production stage
+FROM php:8.4-fpm-alpine AS production
 
 # Install system dependencies and PHP extensions
 RUN apk add --no-cache libzip-dev libpng-dev libjpeg-turbo-dev freetype-dev oniguruma-dev
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg
 RUN docker-php-ext-install pdo_mysql zip gd mbstring exif pcntl bcmath
 
-# Install Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-# Set Permissions
-ARG UID=1000
-ARG GID=1000
+# Create user
+RUN addgroup -g 1000 www && adduser -D -u 1000 -G www www
 
-RUN addgroup -g $GID -S laravel && \
-    adduser -u $UID -S laravel -G laravel
+WORKDIR /var/www/html
 
-# Copy Files
-COPY --chown=laravel:laravel .. /var/www
+# Copy project
+COPY --chown=www:www . .
+COPY --from=composer --chown=www:www /app/vendor ./vendor
 
-USER laravel
+# Entrypoint
+COPY docker/scripts/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
 
-# Expose port
+# Permissions
+RUN mkdir -p storage/framework/{sessions,views,cache} storage/logs bootstrap/cache \
+    && chown -R www:www storage bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache
+
 EXPOSE 9000
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+
 CMD ["php-fpm"]
+
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
